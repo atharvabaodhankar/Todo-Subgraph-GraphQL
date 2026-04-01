@@ -1,0 +1,6 @@
+type ExampleEntity @entity(immutable: true) {
+  id: Bytes!
+  count: BigInt!
+  internal_id: BigInt! # uint256
+  owner: Bytes! # address
+}
