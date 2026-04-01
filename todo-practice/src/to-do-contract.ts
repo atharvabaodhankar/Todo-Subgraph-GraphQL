@@ -1,59 +1,64 @@
-import { BigInt, Bytes } from "@graphprotocol/graph-ts"
+import { BigInt } from "@graphprotocol/graph-ts"
 import {
-  ToDoContract,
-  TodoCompleted,
   TodoCreated,
+  TodoCompleted,
   TodoDeleted
-} from "../generated/ToDoContract/ToDoContract"
-import { ExampleEntity } from "../generated/schema"
+} from "../generated/TodoContract/TodoContract"
+import { Todo, UserStats } from "../generated/schema"
 
-export function handleTodoCompleted(event: TodoCompleted): void {
-  // Entities can be loaded from the store using an ID; this ID
-  // needs to be unique across all entities of the same type
-  const id = event.transaction.hash.concat(
-    Bytes.fromByteArray(Bytes.fromBigInt(event.logIndex))
-  )
-  let entity = ExampleEntity.load(id)
+function getOrCreateUserStats(address: string): UserStats {
+  let stats = UserStats.load(address)
 
-  // Entities only exist after they have been saved to the store;
-  // `null` checks allow to create entities on demand
-  if (!entity) {
-    entity = new ExampleEntity(id)
-
-    // Entity fields can be set using simple assignments
-    entity.count = BigInt.fromI32(0)
+  if (!stats) {
+    stats = new UserStats(address)
+    stats.totalCreated = BigInt.fromI32(0)
+    stats.totalCompleted = BigInt.fromI32(0)
+    stats.totalDeleted = BigInt.fromI32(0)
   }
 
-  // BigInt and BigDecimal math are supported
-  entity.count = entity.count + BigInt.fromI32(1)
-
-  // Entity fields can be set based on event parameters
-  entity.internal_id = event.params.id
-  entity.owner = event.params.owner
-
-  // Entities can be written to the store with `.save()`
-  entity.save()
-
-  // Note: If a handler doesn't require existing field values, it is faster
-  // _not_ to load the entity from the store. Instead, create it fresh with
-  // `new Entity(...)`, set the fields that should be updated and save the
-  // entity back to the store. Fields that were not set or unset remain
-  // unchanged, allowing for partial updates to be applied.
-
-  // It is also possible to access smart contracts from mappings. For
-  // example, the contract that has emitted the event can be connected to
-  // with:
-  //
-  // let contract = Contract.bind(event.address)
-  //
-  // The following functions can then be called on this contract to access
-  // state variables and other data:
-  //
-  // - contract.getTodo(...)
-  // - contract.todoCount(...)
-  // - contract.todos(...)
+  return stats
 }
 
-export function handleTodoCreated(event: TodoCreated): void {}
+export function handleTodoCreated(event: TodoCreated): void {
+  let todo = new Todo(event.params.id.toString())
 
-export function handleTodoDeleted(event: TodoDeleted): void {}
+  todo.owner = event.params.owner
+  todo.text = event.params.text
+  todo.completed = false
+  todo.deleted = false
+  todo.createdAt = event.params.createdAt
+  todo.completedAt = null
+
+  todo.save()
+
+  let stats = getOrCreateUserStats(event.params.owner.toHex())
+  stats.totalCreated = stats.totalCreated.plus(BigInt.fromI32(1))
+  stats.save()
+}
+
+export function handleTodoCompleted(event: TodoCompleted): void {
+  let todo = Todo.load(event.params.id.toString())
+
+  if (todo) {
+    todo.completed = true
+    todo.completedAt = event.block.timestamp
+    todo.save()
+  }
+
+  let stats = getOrCreateUserStats(event.params.owner.toHex())
+  stats.totalCompleted = stats.totalCompleted.plus(BigInt.fromI32(1))
+  stats.save()
+}
+
+export function handleTodoDeleted(event: TodoDeleted): void {
+  let todo = Todo.load(event.params.id.toString())
+
+  if (todo) {
+    todo.deleted = true
+    todo.save()
+  }
+
+  let stats = getOrCreateUserStats(event.params.owner.toHex())
+  stats.totalDeleted = stats.totalDeleted.plus(BigInt.fromI32(1))
+  stats.save()
+}

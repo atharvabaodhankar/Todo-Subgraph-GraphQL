@@ -1,6 +1,16 @@
-type ExampleEntity @entity(immutable: true) {
-  id: Bytes!
-  count: BigInt!
-  internal_id: BigInt! # uint256
-  owner: Bytes! # address
+type Todo @entity(immutable: false) {
+  id: ID!
+  owner: Bytes!
+  text: String!
+  completed: Boolean!
+  deleted: Boolean!
+  createdAt: BigInt!
+  completedAt: BigInt
+}
+
+type UserStats @entity(immutable: false) {
+  id: ID!
+  totalCreated: BigInt!
+  totalCompleted: BigInt!
+  totalDeleted: BigInt!
 }
